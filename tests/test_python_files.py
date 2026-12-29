@@ -250,3 +250,31 @@ def test_with_conftest(testdir: Testdir) -> None:
     result = testdir.runpytest("--doctest-modules")
     # 2 test passed one test in conftest.py and one in something.py
     result.stdout.fnmatch_lines(["*=== 2 passed in *"])
+
+
+def test_namespace_package(testdir: Testdir) -> None:
+    testdir.makeini("[pytest]\nconsider_namespace_packages = true")
+    testdir.syspathinsert()
+    namespace = testdir.mkdir("example_namespace")
+    namespace.join("values.py").write("answer = 42")
+    package = namespace.mkdir("example_package")
+    package.ensure("__init__.py")
+    package.join("example.py").write(
+        textwrap.dedent(
+            """
+            '''
+            .. testcode::
+
+                print(answer)
+
+            .. testoutput::
+
+                42
+            '''
+            from ..values import answer
+            """
+        )
+    )
+
+    result = testdir.runpytest("--doctest-modules")
+    result.assert_outcomes(passed=1)
